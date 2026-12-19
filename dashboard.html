@@ -44,6 +44,8 @@
     </section>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
   <script>
     const list = document.getElementById("boards");
@@ -80,16 +82,22 @@
       badge.hidden = count === 0;
     }
 
-    function init() {
-      const user = currentUser();
+    async function init() {
+      const user = await currentUser();
       if (!user) return location.replace("login.html");
       document.getElementById("me").textContent = user.email;
-      const boards = listMyBoards(user.id);
-      boards.forEach(b => renderBoard(b, false));
-      noBoards.hidden = boards.length > 0;
+      createBtn.disabled = true; // 목록이 오기 전에 만들면 순서가 섞인다
+      try {
+        const boards = await listMyBoards();
+        boards.forEach(b => renderBoard(b, false));
+        noBoards.hidden = boards.length > 0;
+      } catch (err) {
+        toast("보드를 불러오지 못했습니다: " + err.message);
+      }
+      createBtn.disabled = false;
     }
 
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const fields = new FormData(form);
       const title = fields.get("title").trim();
@@ -97,18 +105,25 @@
       if (!title) return toast("보드 이름을 적어 주세요");
 
       let board;
+      createBtn.disabled = true;
       try {
-        board = createBoard({ title, description });
+        board = await createBoard({ title, description });
       } catch (err) {
-        return toast(err.full ? err.message : "만들지 못했습니다: " + err.message);
+        return toast("만들지 못했습니다: " + err.message);
+      } finally {
+        createBtn.disabled = false;
       }
       renderBoard({ ...board, card_count: 0 }, true);
       form.reset();
       toast("보드를 만들었습니다. 링크를 복사해 나눠 주세요");
     });
 
-    document.getElementById("logout").addEventListener("click", () => {
-      signOut();
+    document.getElementById("logout").addEventListener("click", async () => {
+      try {
+        await signOut();
+      } catch (err) {
+        return toast("로그아웃하지 못했습니다: " + err.message);
+      }
       location.href = "index.html";
     });
 
