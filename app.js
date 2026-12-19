@@ -71,6 +71,13 @@ const ERROR_TEXT = {
   email_provider_disabled: "지금은 이메일로 가입할 수 없습니다.",
   23503: "보드를 찾을 수 없습니다",
   23514: "입력한 내용이 너무 길거나 형식이 맞지 않습니다",
+  // 아래는 supabase.sql의 card_block_code가 정한 코드
+  MB001: "주인이 보드를 잠갔습니다",
+  MB002: "이 보드는 사진을 받지 않습니다",
+  MB003: "카드가 300장으로 가득 찼습니다",
+  MB004: "지금 카드가 몰리고 있습니다. 1분 뒤에 다시 붙여 주세요",
+  // 사진 저장소는 이유를 나누지 않고 403으로만 거절한다
+  403: "지금은 이 보드에 사진을 올릴 수 없습니다",
 };
 
 // 결과에서 data만 꺼낸다. 실패했으면 보여 줄 메시지로 Error를 던진다
@@ -78,7 +85,7 @@ function unwrap({ data, error }) {
   if (!error) return data;
   console.error(error);
   const offline = /fetch|network/i.test(error.message || "");
-  throw new Error(ERROR_TEXT[error.code] || (offline ? "인터넷 연결을 확인해 주세요" : "잠시 뒤 다시 해 주세요"));
+  throw new Error(ERROR_TEXT[error.code] || ERROR_TEXT[error.statusCode] || (offline ? "인터넷 연결을 확인해 주세요" : "잠시 뒤 다시 해 주세요"));
 }
 
 // ---------- 계정 ----------
@@ -125,6 +132,12 @@ async function createBoard({ title, description }) {
 async function getBoard(id) {
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return null;
   return unwrap(await needDb().rpc("get_board", { p_board_id: id }))[0] || null;
+}
+
+// changes: { is_locked, photos_allowed } 중 바꿀 것만. 보드 주인만 바꿀 수 있다
+async function updateBoard(id, changes) {
+  const updated = unwrap(await needDb().from("boards").update(changes).eq("id", id).select("id"));
+  if (!updated.length) throw new Error("보드 주인만 바꿀 수 있습니다");
 }
 
 // ---------- 카드 ----------
